@@ -23,4 +23,4 @@ Status: v1 was built on a Mac and has **not been run on Windows yet**. Check fir
 
 Later: offer it as a download on fieldhousetv.app (in the Fieldhouse repo, `cloud/downloads.js`).
 
-Keep the repo private. Never commit secrets.
+This repo is public (the Fieldhouse app repo stays private). Never commit secrets or personal details.
