@@ -1,7 +1,7 @@
 # Lists the apps in the Start menu (desktop programs and Microsoft Store apps) as JSON,
 # saving each one's icon as a 256-pixel PNG in -OutDir. Used by main.mjs.
 # Each app opens with: explorer.exe shell:AppsFolder\<appId>
-param([Parameter(Mandatory = $true)][string]$OutDir)
+param([Parameter(Mandatory = $true)][string]$OutDir, [switch]$NoIcons)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
@@ -10,8 +10,9 @@ function Warn($what, $err) { [Console]::Error.WriteLine($what + ': ' + ($err | O
 
 # The shell draws any Start-menu item's icon at a large size, for Store apps too.
 # (Written for the C# 5 compiler that Windows PowerShell uses.)
-$iconsOk = $true
-try {
+# -NoIcons: StreamTV is trying again after this script crashed reading icons.
+$iconsOk = -not $NoIcons
+if ($iconsOk) { try {
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
 using System;
 using System.Drawing;
@@ -25,11 +26,23 @@ public static class LauncherIcon {
   }
   [StructLayout(LayoutKind.Sequential)]
   struct SIZE { public int cx; public int cy; }
+  [StructLayout(LayoutKind.Sequential)]
+  struct BITMAP { public int bmType; public int bmWidth; public int bmHeight; public int bmWidthBytes; public short bmPlanes; public short bmBitsPixel; public IntPtr bmBits; }
+  [StructLayout(LayoutKind.Sequential)]
+  struct BITMAPINFO {
+    public int biSize; public int biWidth; public int biHeight; public short biPlanes; public short biBitCount;
+    public int biCompression; public int biSizeImage; public int biXPelsPerMeter; public int biYPelsPerMeter;
+    public int biClrUsed; public int biClrImportant;
+    [MarshalAs(UnmanagedType.ByValArray, SizeConst = 256)] public uint[] colors; // room Windows may write into
+  }
 
   [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
   static extern void SHCreateItemFromParsingName(string path, IntPtr pbc, [MarshalAs(UnmanagedType.LPStruct)] Guid riid, [MarshalAs(UnmanagedType.Interface)] out IShellItemImageFactory item);
-  [DllImport("gdi32.dll")]
-  static extern bool DeleteObject(IntPtr h);
+  [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr h);
+  [DllImport("gdi32.dll")] static extern int GetObject(IntPtr h, int size, ref BITMAP bm);
+  [DllImport("gdi32.dll")] static extern int GetDIBits(IntPtr hdc, IntPtr hbm, uint start, uint lines, [Out] byte[] bits, ref BITMAPINFO bi, uint usage);
+  [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr hwnd);
+  [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr hwnd, IntPtr hdc);
 
   public static bool Save(string parsingName, string outPath, int size) {
     IShellItemImageFactory factory;
@@ -39,24 +52,35 @@ public static class LauncherIcon {
     // SIIGBF_BIGGERSIZEOK | SIIGBF_ICONONLY
     if (factory.GetImage(s, 0x1 | 0x4, out hbm) != 0 || hbm == IntPtr.Zero) return false;
     try {
-      using (Bitmap src = Image.FromHbitmap(hbm)) {
-        // FromHbitmap drops transparency; read the pixels again with their alpha.
-        Rectangle r = new Rectangle(0, 0, src.Width, src.Height);
-        BitmapData d = src.LockBits(r, ImageLockMode.ReadOnly, src.PixelFormat);
+      BITMAP bm = new BITMAP();
+      if (GetObject(hbm, Marshal.SizeOf(typeof(BITMAP)), ref bm) == 0) return false;
+      int w = bm.bmWidth, h = Math.Abs(bm.bmHeight);
+      if (w <= 0 || h <= 0 || w > 1024 || h > 1024) return false;
+
+      // Windows copies the pixels into our own array, top row first, 4 bytes each (BGRA).
+      // (Reading the bitmap's memory directly crashed on some PCs.)
+      BITMAPINFO bi = new BITMAPINFO();
+      bi.biSize = 40; bi.biWidth = w; bi.biHeight = -h; bi.biPlanes = 1; bi.biBitCount = 32; bi.biCompression = 0;
+      bi.colors = new uint[256];
+      byte[] px = new byte[w * h * 4];
+      IntPtr dc = GetDC(IntPtr.Zero);
+      int lines;
+      try { lines = GetDIBits(dc, hbm, 0, (uint)h, px, ref bi, 0); }
+      finally { ReleaseDC(IntPtr.Zero, dc); }
+      if (lines != h) return false;
+
+      bool hasAlpha = false;
+      for (int i = 3; i < px.Length; i += 4) { if (px[i] != 0) { hasAlpha = true; break; } }
+      if (!hasAlpha) for (int i = 3; i < px.Length; i += 4) px[i] = 255;
+
+      // The shell's pixels are premultiplied by their alpha.
+      using (Bitmap img = new Bitmap(w, h, PixelFormat.Format32bppPArgb)) {
+        BitmapData d = img.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format32bppPArgb);
         try {
-          bool hasAlpha = false;
-          if (Image.GetPixelFormatSize(src.PixelFormat) == 32) {
-            byte[] px = new byte[Math.Abs(d.Stride) * d.Height];
-            Marshal.Copy(d.Scan0, px, 0, px.Length);
-            for (int i = 3; i < px.Length; i += 4) { if (px[i] != 0) { hasAlpha = true; break; } }
-          }
-          if (hasAlpha) {
-            using (Bitmap wrap = new Bitmap(d.Width, d.Height, d.Stride, PixelFormat.Format32bppArgb, d.Scan0))
-            using (Bitmap copy = new Bitmap(wrap)) { copy.Save(outPath, ImageFormat.Png); }
-          } else {
-            using (Bitmap copy = new Bitmap(src)) { copy.Save(outPath, ImageFormat.Png); }
-          }
-        } finally { src.UnlockBits(d); }
+          for (int y = 0; y < h; y++)
+            Marshal.Copy(px, y * w * 4, new IntPtr(d.Scan0.ToInt64() + (long)y * d.Stride), w * 4);
+        } finally { img.UnlockBits(d); }
+        img.Save(outPath, ImageFormat.Png);
       }
     } finally { DeleteObject(hbm); }
     return true;
@@ -67,7 +91,7 @@ public static class LauncherIcon {
   # Some PCs (antivirus, a locked-down TEMP folder) block compiling this. Apps still list, without icons.
   $iconsOk = $false
   Warn 'icons' $_
-}
+} }
 
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 

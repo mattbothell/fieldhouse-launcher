@@ -167,22 +167,34 @@ async function listApps() {
     const first = String(detail).split(/\r?\n/).find((l) => l.trim()) ?? 'unknown error';
     return new Error(`${first.trim().slice(0, 200)} (full details: ${log})`);
   };
-  const out = await new Promise((resolve, reject) => {
-    execFile(
-      'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, '-OutDir', iconDir],
-      { windowsHide: true, maxBuffer: 32 * 1024 * 1024, timeout: 120000 },
-      (err, stdout, stderr) => {
-        if (err) return reject(fail(`${err.message}\n${stderr ?? ''}`));
-        // Problems it got past (no icons, the backup way of finding apps) are kept too.
-        try { if (stderr?.trim()) writeFileSync(log, `${new Date().toISOString()}\n${stderr}\n`); } catch {}
-        resolve(stdout);
-      },
-    );
-  });
+  const run = (extra) =>
+    new Promise((resolve, reject) => {
+      execFile(
+        'powershell.exe',
+        ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, '-OutDir', iconDir, ...extra],
+        { windowsHide: true, maxBuffer: 32 * 1024 * 1024, timeout: 120000 },
+        (err, stdout, stderr) => (err ? reject(`${err.message}\n${stderr ?? ''}`) : resolve({ stdout, stderr })),
+      );
+    });
+  let result;
+  try {
+    result = await run([]);
+  } catch (first) {
+    // Reading an app's icon can crash PowerShell outright on some PCs (seen on Windows 10),
+    // so try once more without icons: tiles then show the app's name.
+    try {
+      result = await run(['-NoIcons']);
+      result.stderr = `With icons it failed, so apps are listed without them:\n${first}\n${result.stderr ?? ''}`;
+    } catch (second) {
+      throw fail(`${second}\n\nWith icons:\n${first}`);
+    }
+  }
+  const out = result.stdout;
+  // Problems it got past (no icons, the backup way of finding apps) are kept too.
+  try { if (result.stderr?.trim()) writeFileSync(log, `${new Date().toISOString()}\n${result.stderr}\n`); } catch {}
   let list;
   try {
-    list = JSON.parse(out.replace(/^﻿/, '').trim() || '[]');
+    list = JSON.parse(out.replace(/^\uFEFF/, '').trim() || '[]');
   } catch (e) {
     throw fail(`Couldn't read the app list: ${e.message}\n${out}`);
   }
