@@ -134,7 +134,7 @@ export function AddApps({ tiles, setTiles, onClose }: { tiles: Tile[]; setTiles:
             >
               {busy && busy === (name || url) ? 'Adding…' : 'Add to home screen'}
             </button>
-            <p className="muted small">Websites open full screen in Microsoft Edge with their own sign-ins. Press Home on the remote to come back.</p>
+            <p className="muted small">Websites open full screen in Microsoft Edge with their own sign-ins. Press Home on the remote (or Ctrl+Shift+H) to come back.</p>
           </div>
         </div>
       )}

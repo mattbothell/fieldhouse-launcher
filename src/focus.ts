@@ -1,4 +1,4 @@
-// Remote-control navigation for the launcher, like the Apple TV's focus engine.
+// Remote-control navigation for StreamTV, like the Apple TV's focus engine.
 // (Shared with the Fieldhouse TV app: src/tv/focus.ts, plus learned remote keys.)
 //
 // A TV remote (an MCE remote, or any remote through a FLIRC or similar IR receiver)

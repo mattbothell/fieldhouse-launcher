@@ -1,9 +1,9 @@
 {
-  "name": "fieldhouse-launcher",
-  "productName": "Fieldhouse Launcher",
-  "version": "1.0.0",
+  "name": "streamtv",
+  "productName": "StreamTV",
+  "version": "1.1.0",
   "description": "Turns a Windows PC into a TV box: a full-screen home screen of apps, driven by a remote.",
-  "author": "Fieldhouse",
+  "author": "StreamTV",
   "private": true,
   "type": "module",
   "main": "electron/main.mjs",
@@ -12,12 +12,11 @@
     "build": "tsc --noEmit && vite build",
     "start": "npm run build && electron .",
     "dist": "npm run build && electron-builder --win --publish never",
-    "postinstall": "node scripts/fix-electron.mjs"
+    "postinstall": "node scripts/fix-electron.mjs",
+    "icon": "electron scripts/render-icon.cjs"
   },
-  "dependencies": {},
   "devDependencies": {
-    "@fontsource/inter": "^5.3.1",
-    "@fontsource/space-grotesk": "^5.3.1",
+    "@fontsource/outfit": "^5.3.1",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^6.1.2",
@@ -28,21 +27,41 @@
     "typescript": "^5.6.3",
     "vite": "^8.3.5"
   },
-  "engines": { "node": ">=20.19" },
+  "engines": {
+    "node": ">=20.19"
+  },
   "build": {
     "appId": "com.mattbothell.fieldhouse.launcher",
-    "productName": "Fieldhouse Launcher",
-    "directories": { "output": "release", "buildResources": "build" },
-    "files": ["package.json", "electron/**", "dist/**", "!node_modules/**"],
+    "productName": "StreamTV",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "package.json",
+      "electron/**",
+      "dist/**",
+      "!node_modules/**"
+    ],
     "asar": false,
     "npmRebuild": false,
-    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.png" },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
     "nsis": {
       "oneClick": true,
       "perMachine": false,
       "runAfterFinish": true,
-      "shortcutName": "Fieldhouse Launcher",
-      "artifactName": "Fieldhouse-Launcher-Setup.exe"
+      "shortcutName": "StreamTV",
+      "artifactName": "StreamTV-Setup.exe"
     }
   }
 }

@@ -1,5 +1,5 @@
-// Fieldhouse Launcher: turns a Windows PC into a TV box. A full-screen home screen of
-// apps (installed Windows apps and websites), driven by an IR remote through a FLIRC
+// StreamTV: turns a Windows PC into a TV box. A full-screen home screen of apps
+// (installed Windows apps and websites), driven by an IR remote through a FLIRC
 // receiver, which reaches Windows as ordinary keys.
 //
 // The pieces here:
@@ -7,11 +7,13 @@
 //   - finding installed apps and their icons (windows-apps.ps1) and launching them
 //   - websites open in a full-screen Microsoft Edge window (Edge plays the protected
 //     video streaming sites use, which a plain Electron window can't)
-//   - a system-wide Home key that brings the launcher back from any app
+//   - system-wide Home keys that bring StreamTV back from any app: Ctrl+Shift+H (an
+//     Electron shortcut) and the Browser Home key (home-key.ps1, a small helper)
 import { app, BrowserWindow, globalShortcut, ipcMain, nativeImage, net, protocol, screen, shell } from 'electron';
 import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createInterface } from 'node:readline';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -29,6 +31,14 @@ app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 protocol.registerSchemesAsPrivileged([{ scheme: 'fhicon', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 
 const dataDir = app.getPath('userData');
+// Before it was StreamTV it was "Fieldhouse Launcher": bring its tiles, icons and website
+// sign-ins over the first time.
+const oldDataDir = join(app.getPath('appData'), 'Fieldhouse Launcher');
+if (!existsSync(join(dataDir, 'launcher.json')) && existsSync(join(oldDataDir, 'launcher.json'))) {
+  try {
+    cpSync(oldDataDir, dataDir, { recursive: true, force: false, errorOnExist: false });
+  } catch {}
+}
 const iconDir = join(dataDir, 'icons');
 const configPath = join(dataDir, 'launcher.json');
 mkdirSync(iconDir, { recursive: true });
@@ -39,8 +49,8 @@ const DEFAULTS = {
   tiles: [], // { id, kind: 'app' | 'web', name, appId?, url?, icon?, color? }
   view: 'grid', // or 'carousel'
   keys: {}, // learned remote buttons: { [KeyboardEvent.key]: action }
-  homeKey: 'Ctrl+Shift+H', // system-wide: brings the launcher back from any app
-  setupDone: false,
+  homeKey: 'Ctrl+Shift+H', // system-wide: brings StreamTV back from any app
+  autostart: true, // start with Windows
 };
 
 function readConfig() {
@@ -69,7 +79,7 @@ function createWindow() {
     frame: false,
     autoHideMenuBar: true,
     backgroundColor: '#12100E',
-    title: 'Fieldhouse Launcher',
+    title: 'StreamTV',
     show: false,
     webPreferences: { contextIsolation: true, sandbox: true, preload: join(here, 'preload.cjs') },
   });
@@ -311,6 +321,29 @@ function registerHomeKey(accel) {
   }
 }
 
+/** The Browser Home key, through home-key.ps1. Restarted if it stops. */
+let homeHelper = null;
+let quitting = false;
+function startHomeKeyHelper(delay = 0) {
+  if (!WIN || quitting) return;
+  setTimeout(() => {
+    if (quitting) return;
+    homeHelper = spawn(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', join(here, 'home-key.ps1'), '-ParentPid', String(process.pid)],
+      { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] },
+    );
+    createInterface({ input: homeHelper.stdout }).on('line', (line) => {
+      if (line.trim() === 'home') goHome();
+    });
+    homeHelper.on('exit', () => {
+      homeHelper = null;
+      startHomeKeyHelper(10000);
+    });
+    homeHelper.on('error', () => {});
+  }, delay);
+}
+
 // --- Power ---------------------------------------------------------------------
 
 function power(action) {
@@ -340,6 +373,7 @@ ipcMain.handle('launch', (_e, tile) => launch(tile));
 ipcMain.handle('website-icon', (_e, url) => websiteIcon(url));
 ipcMain.handle('games', () => games().catch(() => []));
 ipcMain.handle('set-autostart', (_e, on) => {
+  saveConfig({ autostart: !!on });
   app.setLoginItemSettings({ openAtLogin: !!on });
   return app.getLoginItemSettings().openAtLogin;
 });
@@ -358,15 +392,18 @@ ipcMain.handle('power', (_e, action) => power(action));
 
 app.on('second-instance', goHome);
 app.on('window-all-closed', () => app.quit());
-app.on('will-quit', () => globalShortcut.unregisterAll());
+app.on('will-quit', () => {
+  quitting = true;
+  globalShortcut.unregisterAll();
+  homeHelper?.kill();
+});
 
 app.whenReady().then(() => {
   protocol.handle('fhicon', (req) => net.fetch(pathToFileURL(join(iconDir, basename(new URL(req.url).pathname))).toString()));
-  // The installed app starts with Windows the first time it runs; Settings can turn it off.
-  if (app.isPackaged && !config.setupDone) {
-    app.setLoginItemSettings({ openAtLogin: true });
-    saveConfig({ setupDone: true });
-  }
+  // The installed app starts with Windows unless Menu › Start with Windows turned it off.
+  // Set on every start, so it follows the app when an update moves it.
+  if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: config.autostart !== false });
   registerHomeKey(config.homeKey);
+  startHomeKeyHelper();
   createWindow();
 });

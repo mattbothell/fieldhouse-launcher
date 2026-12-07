@@ -109,7 +109,7 @@ export function RemoteSetup({ config, homeKeyWorks, onKeys, onHomeKey, onClose }
           const accel = accelerator(e);
           if (!accel) {
             await bridge.setHomeKey(config.homeKey);
-            setNote("That button can't be the Home button, because it would stop that key working in other apps. In FLIRC, set Home to Ctrl+Shift+H.");
+            setNote("That button can't be the Home button, because it would stop that key working in other apps. In FLIRC, set Home to the Browser Home media key, or Ctrl+Shift+H.");
             return;
           }
           const ok = await bridge.setHomeKey(accel);
@@ -141,7 +141,7 @@ export function RemoteSetup({ config, homeKeyWorks, onKeys, onHomeKey, onClose }
           ))}
           <button data-tv="" className="row" onClick={() => learn('home')}>
             <span>Home <span className="muted small">works in every app</span></span>
-            <span className="row-value">{config.homeKey}{homeKeyWorks ? '' : ' · not working'}</span>
+            <span className="row-value">Browser Home, {config.homeKey}{homeKeyWorks ? '' : ' · not working'}</span>
           </button>
           <button data-tv="" className="row action" onClick={() => { onKeys({}); setNote('Learned buttons cleared.'); }}>Forget learned buttons</button>
           {note && <div className="message">{note}</div>}
@@ -155,7 +155,7 @@ export function RemoteSetup({ config, homeKeyWorks, onKeys, onHomeKey, onClose }
               <tr><td>OK</td><td>Enter</td></tr>
               <tr><td>Back</td><td>Esc</td></tr>
               <tr><td>Menu</td><td>F10</td></tr>
-              <tr><td>Home</td><td>{config.homeKey}</td></tr>
+              <tr><td>Home</td><td>Browser Home (a media key)</td></tr>
               <tr><td>Play / Pause</td><td>Space</td></tr>
             </tbody>
           </table>

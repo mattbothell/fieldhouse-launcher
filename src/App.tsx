@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { AddApps } from './AddApps';
 import { bridge, type Config, type State, type Tile } from './bridge';
 import { focusEl, pressKey, setCustomKeys, useTvKeys } from './focus';
-import { ADD_ID, CarouselHome, GridHome, type HomeProps } from './Home';
+import { ADD_ID, CarouselHome, Clock, GridHome, type HomeProps } from './Home';
 import { MainMenu, RemoteSetup } from './Settings';
 import { Menu, Spinner } from './widgets';
 
@@ -115,20 +115,21 @@ export function App() {
   if (!state || !config) return <Spinner />;
 
   const focused = tiles.find((t) => t.id === focusId) ?? null;
-  const homeProps: HomeProps = { tiles, focusId, moving, setFocusId, onOpen: open, onOptions: setOptions };
+  const homeProps: HomeProps = { tiles, focusId, moving, homeKey: config.homeKey, setFocusId, onOpen: open, onOptions: setOptions };
+  const grid = config.view === 'grid';
 
   return (
     <div className={pointer ? 'app pointer' : 'app'}>
-      <Clock />
-      {screen === 'home' && (config.view === 'grid' ? <GridHome {...homeProps} /> : <CarouselHome {...homeProps} />)}
-      {screen === 'home' && !moving && (
+      {screen !== 'home' && <div className="page-clock"><Clock /></div>}
+      {screen === 'home' && (grid ? <GridHome {...homeProps} /> : <CarouselHome {...homeProps} />)}
+      {screen === 'home' && grid && !moving && (
         <div className="footer-hint muted">
           <span><b>OK</b> Open</span>
           <span><b>Hold OK</b> Move or remove</span>
           <span><b>Menu</b> Switch view · Add apps · Exit</span>
         </div>
       )}
-      {moving && <div className="footer-hint muted"><span><b>Arrows</b> Move</span><span><b>OK</b> Done</span></div>}
+      {screen === 'home' && grid && moving && <div className="footer-hint muted"><span><b>Arrows</b> Move</span><span><b>OK</b> Done</span></div>}
       {screen === 'add' && <AddApps tiles={tiles} setTiles={setTiles} onClose={() => setScreen('home')} />}
       {screen === 'remote' && (
         <RemoteSetup
@@ -183,7 +184,7 @@ export function App() {
             {opening.icon ? <img src={opening.icon} alt="" /> : <span>{opening.name}</span>}
           </div>
           <div>Opening {opening.name}…</div>
-          <div className="muted small">Press Home on the remote to come back here.</div>
+          <div className="muted small">Press Home on the remote, or {config.homeKey} on a keyboard, to come back here.</div>
         </div>
       )}
       <button className="exit-button" onClick={() => bridge.power('quit')} tabIndex={-1}>
@@ -194,11 +195,3 @@ export function App() {
   );
 }
 
-function Clock() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 10000);
-    return () => clearInterval(t);
-  }, []);
-  return <div className="clock">{now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</div>;
-}
