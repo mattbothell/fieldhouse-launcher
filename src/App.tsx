@@ -148,6 +148,8 @@ export function App() {
         <MainMenu
           view={config.view}
           autostart={state.autostart}
+          keyboard={config.keyboard ?? 'abc'}
+          onKeyboard={(keyboard) => save({ keyboard })}
           onView={(view) => {
             save({ view });
             setMenu(false);

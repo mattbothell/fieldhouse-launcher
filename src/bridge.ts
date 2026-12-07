@@ -18,7 +18,9 @@ export type Config = {
   view: 'grid' | 'carousel';
   keys: Record<string, TvKey>;
   homeKey: string;
+  keyboard?: KeyboardLayout;
 };
+export type KeyboardLayout = 'abc' | 'qwerty';
 export type State = { config: Config; autostart: boolean; homeKeyWorks: boolean; version: string; windows: boolean };
 
 export type Bridge = {
@@ -35,7 +37,7 @@ export type Bridge = {
   onHome(fn: () => void): () => void;
   onLaunched(fn: () => void): () => void;
   onKey(fn: (key: TvKey) => void): () => void;
-  onKeyboardOpen(fn: (appName: string) => void): () => void;
+  onKeyboardOpen(fn: (appName: string, layout: KeyboardLayout) => void): () => void;
   keyboardDone(text: string): Promise<void>;
   keyboardCancel(): Promise<void>;
 };
@@ -91,7 +93,7 @@ function mock(): Bridge {
     onKey: none,
     // In a browser, the keyboard opens straight away over a pretend app.
     onKeyboardOpen: (fn) => {
-      setTimeout(() => fn('Plex'), 0);
+      setTimeout(() => fn('Plex', config.keyboard ?? 'abc'), 0);
       return () => {};
     },
     keyboardDone: async (text) => console.log('type:', text),

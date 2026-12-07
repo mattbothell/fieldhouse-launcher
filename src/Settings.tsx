@@ -1,13 +1,15 @@
 // The Menu (opened with the remote's Menu button) and Remote setup, where the remote's
 // buttons are learned. A FLIRC receiver turns each remote button into a keyboard key.
 import { useEffect, useState } from 'react';
-import { bridge, type Config } from './bridge';
+import { bridge, type Config, type KeyboardLayout } from './bridge';
 import { setKeyCapture, useTvKeys, type TvKey } from './focus';
 import { Overlay } from './widgets';
 
 type MenuProps = {
   view: Config['view'];
   autostart: boolean;
+  keyboard: KeyboardLayout;
+  onKeyboard: (k: KeyboardLayout) => void;
   onView: (v: Config['view']) => void;
   onAdd: () => void;
   onRearrange: (() => void) | null;
@@ -40,6 +42,7 @@ export function MainMenu(p: MenuProps) {
           {item('View', p.view === 'grid' ? 'Grid  ·  switch to Carousel' : 'Carousel  ·  switch to Grid', () => p.onView(p.view === 'grid' ? 'carousel' : 'grid'))}
           {item('Add apps or websites', '', p.onAdd)}
           {p.onRearrange && item('Move or remove this app', '', p.onRearrange)}
+          {item('Pop-up keyboard', p.keyboard === 'qwerty' ? 'QWERTY  ·  switch to ABC' : 'ABC  ·  switch to QWERTY', () => p.onKeyboard(p.keyboard === 'qwerty' ? 'abc' : 'qwerty'))}
           {item('Remote buttons', '', p.onRemote)}
           {item('Start with Windows', p.autostart ? 'On' : 'Off', () => p.onAutostart(!p.autostart))}
           {item('Sleep, restart or shut down', '', () => setPower(true))}

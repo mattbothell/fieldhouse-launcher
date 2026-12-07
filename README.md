@@ -14,6 +14,7 @@ apps that starts with Windows and is driven by an IR remote through a FLIRC USB 
 - **Remote keyboard**: in any app's search box, press **Browser Search** on the remote (set a
   spare button to it in FLIRC) or **Ctrl+Shift+K**. A keyboard opens over the app; type with
   the arrows and OK, and **Done** types the text into the app's box. Back cancels.
+  Menu › Pop-up keyboard picks its layout: ABC (A to Z) or QWERTY.
 - **Leaving it**: Menu › Exit to Windows desktop, the Exit button that appears when the
   mouse moves, or Ctrl+Shift+Q. Menu › Start with Windows turns auto-start off.
 

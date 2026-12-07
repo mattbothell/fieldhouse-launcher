@@ -19,7 +19,8 @@ Decisions already made with the owner:
 - Home: Ctrl+Shift+H and the Browser Home media key (input-helper.ps1), shown in the top bar.
 - Remote keyboard (1.2): Browser Search or Ctrl+Shift+K opens src/Keyboard.tsx in a
   see-through always-on-top window over the app on screen; Done hides it, and
-  input-helper.ps1 brings the app back and types the text with SendInput (Unicode).
+  input-helper.ps1 brings the app back and types the text with SendInput (Unicode). Layout ABC or QWERTY (1.3, Menu › Pop-up
+  keyboard, config.keyboard), sent with keyboard:open.
 - The appId stays com.mattbothell.fieldhouse.launcher so the installer upgrades the old
   Fieldhouse Launcher in place; main.mjs copies its old settings folder over.
 

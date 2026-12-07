@@ -3,11 +3,13 @@
 // types the text into whatever box has its cursor (electron/input-helper.ps1 does that).
 // It runs in its own see-through window; see openKeyboard in electron/main.mjs.
 import { useEffect, useRef, useState } from 'react';
-import { bridge } from './bridge';
+import { bridge, type KeyboardLayout } from './bridge';
 import { focusEl, setTextSink, useTvKeys } from './focus';
 import { Logo } from './Home';
 
-const LETTERS = ['abcdefghijklm', 'nopqrstuvwxyz', '1234567890.-@'];
+// Two layouts, picked in the Menu (Pop-up keyboard): A to Z, or like a computer keyboard.
+const ABC = ['abcdefghijklm', 'nopqrstuvwxyz', '1234567890.-@'];
+const QWERTY = ['1234567890', 'qwertyuiop', 'asdfghjkl@', 'zxcvbnm.-_'];
 const SYMBOLS = ['!#$%&*+=?/:;_', '()[]{}<>,\'"~^', '1234567890.-@'];
 
 export function KeyboardOverlay() {
@@ -15,13 +17,15 @@ export function KeyboardOverlay() {
   const [value, setValue] = useState('');
   const [upper, setUpper] = useState(false);
   const [symbols, setSymbols] = useState(false);
+  const [layout, setLayout] = useState<KeyboardLayout>('abc');
   const valueRef = useRef(value);
   valueRef.current = value;
   const open = appName !== null;
 
   useEffect(
     () =>
-      bridge.onKeyboardOpen((name) => {
+      bridge.onKeyboardOpen((name, kind) => {
+        setLayout(kind === 'qwerty' ? 'qwerty' : 'abc');
         setValue('');
         setUpper(false);
         setSymbols(false);
@@ -30,9 +34,9 @@ export function KeyboardOverlay() {
     [],
   );
 
-  // Each time it opens, start on the first letter.
+  // Each time it opens, start on A (or Q).
   useEffect(() => {
-    if (open) setTimeout(() => focusEl(document.querySelector<HTMLElement>('.kb-key')), 30);
+    if (open) setTimeout(() => focusEl(document.querySelector<HTMLElement>('[data-kb-start]') ?? document.querySelector<HTMLElement>('.kb-key')), 30);
   }, [open, appName]);
 
   // A real keyboard types in too. Backspace deletes, or cancels when there's nothing left
@@ -68,7 +72,8 @@ export function KeyboardOverlay() {
   }, open);
 
   if (!open) return null;
-  const rows = symbols ? SYMBOLS : LETTERS;
+  const rows = symbols ? SYMBOLS : layout === 'qwerty' ? QWERTY : ABC;
+  const start = layout === 'qwerty' ? 'q' : 'a';
   const add = (c: string) => setValue((v) => v + c);
   const shortName = appName.length > 40 ? `${appName.slice(0, 38)}…` : appName;
 
@@ -94,7 +99,7 @@ export function KeyboardOverlay() {
               {[...row].map((c) => {
                 const ch = upper && !symbols ? c.toUpperCase() : c;
                 return (
-                  <button key={c} data-tv="" className="kb-key" onClick={() => add(ch)}>
+                  <button key={c} data-tv="" {...(!symbols && c === start ? { 'data-kb-start': '' } : {})} className="kb-key" onClick={() => add(ch)}>
                     {ch}
                   </button>
                 );

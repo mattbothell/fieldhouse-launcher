@@ -53,6 +53,7 @@ const DEFAULTS = {
   keys: {}, // learned remote buttons: { [KeyboardEvent.key]: action }
   homeKey: 'Ctrl+Shift+H', // system-wide: brings StreamTV back from any app
   autostart: true, // start with Windows
+  keyboard: 'abc', // the pop-up keyboard's layout: 'abc' or 'qwerty'
 };
 
 function readConfig() {
@@ -432,7 +433,7 @@ function openKeyboard(target, appName) {
   if (!kbWin || kbWin.isVisible() || win?.isFocused()) return;
   kbTarget = target;
   kbWin.setBounds(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).bounds);
-  kbWin.webContents.send('keyboard:open', appName || 'this app');
+  kbWin.webContents.send('keyboard:open', appName || 'this app', config.keyboard === 'qwerty' ? 'qwerty' : 'abc');
   kbWin.show();
   kbWin.setAlwaysOnTop(true, 'screen-saver');
   kbWin.focus();
