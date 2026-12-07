@@ -231,3 +231,34 @@ h1, h2 { font-family: var(--display); margin: 0; letter-spacing: -0.02em; }
 .page .tv-spinner-wrap { position: static; padding: 6rem 0; }
 .tv-spinner { width: 4rem; height: 4rem; border-radius: 50%; border: 0.35rem solid rgba(255, 255, 255, 0.2); border-top-color: var(--text); animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---- Remote keyboard (its own see-through window over other apps) ---- */
+html.kb-mode, html.kb-mode body { background: transparent; }
+html.kb-preview, html.kb-preview body { background: #1F1F1F; } /* in a browser: a stand-in app behind it */
+.kb-screen { position: fixed; inset: 0; background: rgba(12, 10, 22, 0.62); }
+.kb-panel {
+  position: absolute; left: 0; right: 0; bottom: 0; box-sizing: border-box; padding: 2.6rem 7.2rem 3rem;
+  border-radius: 3rem 3rem 0 0; background: var(--surface); box-shadow: 0 -2rem 6rem rgba(0, 0, 0, 0.5);
+  display: flex; flex-direction: column; gap: 1.6rem;
+}
+.kb-head { display: flex; align-items: center; justify-content: space-between; }
+.kb-target { display: flex; align-items: center; gap: 1.2rem; min-width: 0; }
+.kb-target svg { width: 2.8rem; height: 2.8rem; flex: none; }
+.kb-label { font-size: 1.5rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.kb-app { padding: 0.5rem 1.2rem; border-radius: 99rem; background: var(--surface-2); font-size: 1.6rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kb-help { font-size: 1.5rem; color: var(--dim); white-space: nowrap; }
+.kb-value {
+  height: 6rem; box-sizing: border-box; border-radius: 1.4rem; background: var(--bg); border: 0.2rem solid var(--line);
+  display: flex; align-items: center; padding: 0 2rem; font-size: 2.8rem; font-weight: 600; white-space: pre; overflow: hidden;
+}
+.kb-caret { display: inline-block; flex: none; width: 0.3rem; height: 3rem; margin-left: 0.3rem; background: var(--accent); animation: blink 1s steps(1) infinite; }
+.kb-placeholder { margin-left: 0.8rem; font-size: 2.2rem; font-weight: 500; color: #6F6990; }
+.kb-rows { display: flex; flex-direction: column; gap: 0.8rem; }
+.kb-row { display: flex; gap: 0.8rem; justify-content: center; }
+.kb-key {
+  width: 7.2rem; height: 5.2rem; flex: none; border: none; border-radius: 1.2rem; background: var(--surface-2); color: var(--text);
+  font-size: 2.2rem; font-weight: 600; transition: transform 0.12s ease-out, background 0.12s;
+}
+.kb-key.wide { font-size: 1.8rem; }
+.kb-key.done { background: var(--accent); color: #fff; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 1rem; }
+.kb-key:focus { background: #fff; color: var(--bg); transform: scale(1.12); box-shadow: 0 0.8rem 2rem rgba(0, 0, 0, 0.45); }

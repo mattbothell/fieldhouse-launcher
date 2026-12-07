@@ -1,7 +1,7 @@
 {
   "name": "streamtv",
   "productName": "StreamTV",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Turns a Windows PC into a TV box: a full-screen home screen of apps, driven by a remote.",
   "author": "StreamTV",
   "private": true,

@@ -11,6 +11,9 @@ apps that starts with Windows and is driven by an IR remote through a FLIRC USB 
   system-wide **Home** that brings StreamTV back from any app and closes an open website:
   the **Browser Home** media key (set your remote's Home button to it in FLIRC) or
   **Ctrl+Shift+H** on a keyboard. Menu › Remote buttons learns other keys.
+- **Remote keyboard**: in any app's search box, press **Browser Search** on the remote (set a
+  spare button to it in FLIRC) or **Ctrl+Shift+K**. A keyboard opens over the app; type with
+  the arrows and OK, and **Done** types the text into the app's box. Back cancels.
 - **Leaving it**: Menu › Exit to Windows desktop, the Exit button that appears when the
   mouse moves, or Ctrl+Shift+Q. Menu › Start with Windows turns auto-start off.
 
@@ -18,7 +21,9 @@ apps that starts with Windows and is driven by an IR remote through a FLIRC USB 
 
 - `electron/main.mjs`: window, launching, Home key, power, ESPN games for the shelf
 - `electron/windows-apps.ps1`: lists Start-menu apps and saves 256-px icons
-- `electron/home-key.ps1`: listens for the Browser Home key system-wide
+- `electron/input-helper.ps1`: listens for Browser Home and Browser Search system-wide, and
+  types the remote keyboard's text into the app on screen
+- `src/Keyboard.tsx`: the remote keyboard, in its own see-through window (`?keyboard`)
 - `build/icon.svg`: the app icon; `npm run icon` renders `build/icon.png`
 - `src/`: the screens (React). `focus.ts` and `widgets.tsx` are shared with the Fieldhouse TV app.
 

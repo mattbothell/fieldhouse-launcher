@@ -8,7 +8,9 @@
 //   - websites open in a full-screen Microsoft Edge window (Edge plays the protected
 //     video streaming sites use, which a plain Electron window can't)
 //   - system-wide Home keys that bring StreamTV back from any app: Ctrl+Shift+H (an
-//     Electron shortcut) and the Browser Home key (home-key.ps1, a small helper)
+//     Electron shortcut) and the Browser Home key (through input-helper.ps1)
+//   - the remote keyboard: over any app, Browser Search or Ctrl+Shift+K opens a keyboard
+//     the remote can use; Done types the text into that app (input-helper.ps1 does the typing)
 import { app, BrowserWindow, globalShortcut, ipcMain, nativeImage, net, protocol, screen, shell } from 'electron';
 import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -109,6 +111,7 @@ function send(channel, ...args) {
 /** Brings the launcher back to the front, over whatever app is open. */
 function goHome() {
   if (!win) return createWindow();
+  closeKeyboard();
   closeWebsite();
   if (win.isMinimized()) win.restore();
   // Windows only lets the front app hand over the screen, but a hotkey press counts as
@@ -309,40 +312,117 @@ async function games() {
   return [...live, ...soon].slice(0, 8);
 }
 
-// --- Home key -------------------------------------------------------------------
+// --- Shortcuts -----------------------------------------------------------------
 
-function registerHomeKey(accel) {
+const KEYBOARD_KEY = 'Ctrl+Shift+K';
+
+/** Ctrl+Shift+H (or the learned Home key) and Ctrl+Shift+K, anywhere in Windows. */
+function registerShortcuts(homeAccel = config.homeKey) {
   globalShortcut.unregisterAll();
-  if (!accel) return false;
   try {
-    return globalShortcut.register(accel, goHome);
+    globalShortcut.register(KEYBOARD_KEY, () => (helper ? helperSend('keyboard') : openKeyboard(null, '')));
+  } catch {}
+  if (!homeAccel) return false;
+  try {
+    return globalShortcut.register(homeAccel, goHome);
   } catch {
     return false;
   }
 }
 
-/** The Browser Home key, through home-key.ps1. Restarted if it stops. */
-let homeHelper = null;
+// --- Windows helper (input-helper.ps1) ----------------------------------------------
+
+/** Media keys Electron can't take (Browser Home, Browser Search), and typing into other apps. */
+let helper = null;
 let quitting = false;
-function startHomeKeyHelper(delay = 0) {
+function startHelper(delay = 0) {
   if (!WIN || quitting) return;
   setTimeout(() => {
     if (quitting) return;
-    homeHelper = spawn(
+    helper = spawn(
       'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', join(here, 'home-key.ps1'), '-ParentPid', String(process.pid)],
-      { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] },
+      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', join(here, 'input-helper.ps1'), '-ParentPid', String(process.pid)],
+      { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] },
     );
-    createInterface({ input: homeHelper.stdout }).on('line', (line) => {
-      if (line.trim() === 'home') goHome();
+    createInterface({ input: helper.stdout }).on('line', (raw) => {
+      const [cmd, a, b] = raw.trim().split(' ');
+      if (cmd === 'home') goHome();
+      else if (cmd === 'keyboard') openKeyboard(a, b ? Buffer.from(b, 'base64').toString('utf8') : '');
+      else if (cmd === 'type-failed') goHome();
     });
-    homeHelper.on('exit', () => {
-      homeHelper = null;
-      startHomeKeyHelper(10000);
+    helper.on('exit', () => {
+      helper = null;
+      startHelper(10000);
     });
-    homeHelper.on('error', () => {});
+    helper.on('error', () => {});
+    helper.stdin.on('error', () => {});
   }, delay);
 }
+function helperSend(line) {
+  if (helper?.stdin.writable) helper.stdin.write(line + '\n');
+}
+
+// --- Remote keyboard ------------------------------------------------------------------
+
+/** A see-through window over the whole screen holding the keyboard (src/Keyboard.tsx). */
+let kbWin = null;
+let kbTarget = null; // the window to type into
+function createKeyboardWindow() {
+  kbWin = new BrowserWindow({
+    ...screen.getPrimaryDisplay().bounds,
+    frame: false,
+    transparent: true,
+    backgroundColor: '#00000000',
+    resizable: false,
+    movable: false,
+    skipTaskbar: true,
+    fullscreenable: false,
+    hasShadow: false,
+    show: false,
+    title: 'StreamTV keyboard',
+    webPreferences: { contextIsolation: true, sandbox: true, preload: join(here, 'preload.cjs') },
+  });
+  kbWin.setMenu(null);
+  // Above full-screen apps and websites too.
+  kbWin.setAlwaysOnTop(true, 'screen-saver');
+  kbWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  kbWin.webContents.on('will-navigate', (e) => e.preventDefault());
+  kbWin.on('close', (e) => {
+    if (!quitting) {
+      e.preventDefault();
+      closeKeyboard(true);
+    }
+  });
+  if (DEV_URL) kbWin.loadURL(`${DEV_URL}?keyboard`);
+  else kbWin.loadFile(join(here, '..', 'dist', 'index.html'), { search: 'keyboard' });
+}
+
+function openKeyboard(target, appName) {
+  // StreamTV's own screens have their own keyboard.
+  if (!kbWin || kbWin.isVisible() || win?.isFocused()) return;
+  kbTarget = target;
+  kbWin.setBounds(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).bounds);
+  kbWin.webContents.send('keyboard:open', appName || 'this app');
+  kbWin.show();
+  kbWin.setAlwaysOnTop(true, 'screen-saver');
+  kbWin.focus();
+  kbWin.moveTop();
+}
+
+/** Hides the keyboard; with giveBack, puts the app it was over back in front. */
+function closeKeyboard(giveBack = false) {
+  if (!kbWin?.isVisible()) return;
+  kbWin.hide();
+  if (giveBack && kbTarget) helperSend(`front ${kbTarget}`);
+}
+
+ipcMain.handle('keyboard:done', (_e, text) => {
+  const target = kbTarget;
+  closeKeyboard();
+  if (target && text) helperSend(`type ${target} ${Buffer.from(String(text), 'utf8').toString('base64')}`);
+  else if (target) helperSend(`front ${target}`);
+});
+ipcMain.handle('keyboard:cancel', () => closeKeyboard(true));
 
 // --- Power ---------------------------------------------------------------------
 
@@ -377,13 +457,13 @@ ipcMain.handle('set-autostart', (_e, on) => {
   app.setLoginItemSettings({ openAtLogin: !!on });
   return app.getLoginItemSettings().openAtLogin;
 });
-ipcMain.handle('pause-home-key', () => globalShortcut.unregisterAll());
+ipcMain.handle('pause-home-key', () => registerShortcuts(null));
 ipcMain.handle('set-home-key', (_e, accel) => {
-  if (registerHomeKey(accel)) {
+  if (registerShortcuts(accel)) {
     saveConfig({ homeKey: accel });
     return true;
   }
-  registerHomeKey(config.homeKey); // that one didn't take; keep the old one
+  registerShortcuts(config.homeKey); // that one didn't take; keep the old one
   return false;
 });
 ipcMain.handle('power', (_e, action) => power(action));
@@ -392,10 +472,12 @@ ipcMain.handle('power', (_e, action) => power(action));
 
 app.on('second-instance', goHome);
 app.on('window-all-closed', () => app.quit());
+// Set before windows close, so the keyboard window lets itself be closed.
+app.on('before-quit', () => (quitting = true));
 app.on('will-quit', () => {
   quitting = true;
   globalShortcut.unregisterAll();
-  homeHelper?.kill();
+  helper?.kill();
 });
 
 app.whenReady().then(() => {
@@ -403,7 +485,8 @@ app.whenReady().then(() => {
   // The installed app starts with Windows unless Menu › Start with Windows turned it off.
   // Set on every start, so it follows the app when an update moves it.
   if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: config.autostart !== false });
-  registerHomeKey(config.homeKey);
-  startHomeKeyHelper();
+  registerShortcuts();
+  startHelper();
   createWindow();
+  createKeyboardWindow();
 });

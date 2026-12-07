@@ -16,12 +16,16 @@ Decisions already made with the owner:
   violet accent #6C4DFF, white focus rings, Outfit type. Icon: TV screen with a play symbol
   (build/icon.svg). It must look standalone, not like part of Fieldhouse. The mockups were
   approved; show new visuals for approval before building them.
-- Home: Ctrl+Shift+H and the Browser Home media key (home-key.ps1), shown in the top bar.
+- Home: Ctrl+Shift+H and the Browser Home media key (input-helper.ps1), shown in the top bar.
+- Remote keyboard (1.2): Browser Search or Ctrl+Shift+K opens src/Keyboard.tsx in a
+  see-through always-on-top window over the app on screen; Done hides it, and
+  input-helper.ps1 brings the app back and types the text with SendInput (Unicode).
 - The appId stays com.mattbothell.fieldhouse.launcher so the installer upgrades the old
   Fieldhouse Launcher in place; main.mjs copies its old settings folder over.
 
-Status: v1 mostly worked on the owner's Windows PC. 1.1 (StreamTV rename, new look,
-Browser Home) was built on a Mac and is untested on Windows. Check first:
+Status: 1.1 works on the owner's Windows PC. 1.2 (remote keyboard) was built on a Mac
+and is untested on Windows. Check first: the keyboard opens over full-screen apps, and Done
+types into the right box. Earlier checks:
 1. App list and icons (`electron/windows-apps.ps1`, compiled C# via Add-Type).
 2. Home (Ctrl+Shift+H, Browser Home) bringing StreamTV back over other apps.
 3. Websites: Edge opens full screen, and Home closes it (taskkill of the Edge tree).

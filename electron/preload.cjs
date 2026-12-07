@@ -21,4 +21,8 @@ contextBridge.exposeInMainWorld('launcher', {
   onHome: on('home'),
   onLaunched: on('launched'),
   onKey: on('key'),
+  // The remote keyboard (src/Keyboard.tsx), in its own window over other apps.
+  onKeyboardOpen: on('keyboard:open'),
+  keyboardDone: (text) => ipcRenderer.invoke('keyboard:done', text),
+  keyboardCancel: () => ipcRenderer.invoke('keyboard:cancel'),
 });

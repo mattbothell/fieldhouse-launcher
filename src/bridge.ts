@@ -35,6 +35,9 @@ export type Bridge = {
   onHome(fn: () => void): () => void;
   onLaunched(fn: () => void): () => void;
   onKey(fn: (key: TvKey) => void): () => void;
+  onKeyboardOpen(fn: (appName: string) => void): () => void;
+  keyboardDone(text: string): Promise<void>;
+  keyboardCancel(): Promise<void>;
 };
 
 declare global {
@@ -86,6 +89,13 @@ function mock(): Bridge {
     onHome: none,
     onLaunched: none,
     onKey: none,
+    // In a browser, the keyboard opens straight away over a pretend app.
+    onKeyboardOpen: (fn) => {
+      setTimeout(() => fn('Plex'), 0);
+      return () => {};
+    },
+    keyboardDone: async (text) => console.log('type:', text),
+    keyboardCancel: async () => {},
   };
 }
 

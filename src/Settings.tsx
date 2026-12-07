@@ -143,6 +143,10 @@ export function RemoteSetup({ config, homeKeyWorks, onKeys, onHomeKey, onClose }
             <span>Home <span className="muted small">works in every app</span></span>
             <span className="row-value">Browser Home, {config.homeKey}{homeKeyWorks ? '' : ' · not working'}</span>
           </button>
+          <div className="row">
+            <span>Keyboard <span className="muted small">types into any app</span></span>
+            <span className="row-value">Browser Search, Ctrl+Shift+K</span>
+          </div>
           <button data-tv="" className="row action" onClick={() => { onKeys({}); setNote('Learned buttons cleared.'); }}>Forget learned buttons</button>
           {note && <div className="message">{note}</div>}
         </div>
@@ -156,6 +160,7 @@ export function RemoteSetup({ config, homeKeyWorks, onKeys, onHomeKey, onClose }
               <tr><td>Back</td><td>Esc</td></tr>
               <tr><td>Menu</td><td>F10</td></tr>
               <tr><td>Home</td><td>Browser Home (a media key)</td></tr>
+              <tr><td>Keyboard</td><td>Browser Search (a media key)</td></tr>
               <tr><td>Play / Pause</td><td>Space</td></tr>
             </tbody>
           </table>
