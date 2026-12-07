@@ -5,8 +5,13 @@ param([Parameter(Mandatory = $true)][string]$OutDir)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
+# Anything that goes wrong is written to standard error, and the list still comes out.
+function Warn($what, $err) { [Console]::Error.WriteLine($what + ': ' + ($err | Out-String).Trim()) }
+
 # The shell draws any Start-menu item's icon at a large size, for Store apps too.
 # (Written for the C# 5 compiler that Windows PowerShell uses.)
+$iconsOk = $true
+try {
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
 using System;
 using System.Drawing;
@@ -58,6 +63,11 @@ public static class LauncherIcon {
   }
 }
 '@
+} catch {
+  # Some PCs (antivirus, a locked-down TEMP folder) block compiling this. Apps still list, without icons.
+  $iconsOk = $false
+  Warn 'icons' $_
+}
 
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
@@ -66,11 +76,23 @@ $skipName = '(?i)\b(uninstall|readme|read me|help|documentation|release notes|li
 $skipId = '(?i)(\.(url|txt|chm|pdf|html?|rtf|md|log|ini)$|^https?:)'
 
 $sha = [System.Security.Cryptography.SHA1]::Create()
-$apps = foreach ($a in (Get-StartApps)) {
+# Get-StartApps is missing or broken on some Windows 10 PCs. The Applications folder it reads
+# (shell:AppsFolder) can be read directly instead.
+$found = $null
+try { $found = @(Get-StartApps) } catch { Warn 'Get-StartApps' $_ }
+if (-not $found -or $found.Count -eq 0) {
+  try {
+    $folder = (New-Object -ComObject Shell.Application).NameSpace('shell:::{4234d49b-0245-4df3-b780-3893943456e1}')
+    $found = @(foreach ($i in $folder.Items()) { [pscustomobject]@{ Name = $i.Name; AppID = $i.Path } })
+  } catch { Warn 'AppsFolder' $_; $found = @() }
+}
+
+$apps = foreach ($a in $found) {
+  if (-not $a.AppID -or -not $a.Name) { continue }
   if ($a.Name -match $skipName -or $a.AppID -match $skipId) { continue }
   $hash = ([BitConverter]::ToString($sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($a.AppID))) -replace '-', '').Substring(0, 16).ToLower()
   $png = Join-Path $OutDir "$hash.png"
-  if (-not (Test-Path $png)) {
+  if ($iconsOk -and -not (Test-Path $png)) {
     try { [void][LauncherIcon]::Save('shell:AppsFolder\' + $a.AppID, $png, 256) } catch {}
   }
   [pscustomobject]@{

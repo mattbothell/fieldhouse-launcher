@@ -137,6 +137,8 @@ h1, h2 { font-family: var(--display); margin: 0; letter-spacing: -0.02em; }
 .section-title { font-size: 1.4rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 1rem; }
 .message { color: var(--muted); padding: 1rem 0; }
 .message.error { color: var(--danger); }
+.message.error p { margin: 0 0 1rem; }
+.error-detail { color: var(--muted); font-size: 1rem; max-height: 10rem; overflow: auto; word-break: break-word; }
 
 .app-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 2rem; }
 .app-row {

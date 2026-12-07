@@ -159,15 +159,33 @@ function iconInfo(file) {
 async function listApps() {
   if (!WIN) return SAMPLE_APPS;
   const script = join(here, 'windows-apps.ps1');
+  // PowerShell's own error reports run to pages, so the whole report goes in a file and the
+  // screen shows its first line and where the file is.
+  const log = join(dataDir, 'list-apps-log.txt');
+  const fail = (detail) => {
+    try { writeFileSync(log, `${new Date().toISOString()}\n${detail}\n`); } catch {}
+    const first = String(detail).split(/\r?\n/).find((l) => l.trim()) ?? 'unknown error';
+    return new Error(`${first.trim().slice(0, 200)} (full details: ${log})`);
+  };
   const out = await new Promise((resolve, reject) => {
     execFile(
       'powershell.exe',
       ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, '-OutDir', iconDir],
       { windowsHide: true, maxBuffer: 32 * 1024 * 1024, timeout: 120000 },
-      (err, stdout, stderr) => (err ? reject(new Error(stderr?.trim() || err.message)) : resolve(stdout)),
+      (err, stdout, stderr) => {
+        if (err) return reject(fail(`${err.message}\n${stderr ?? ''}`));
+        // Problems it got past (no icons, the backup way of finding apps) are kept too.
+        try { if (stderr?.trim()) writeFileSync(log, `${new Date().toISOString()}\n${stderr}\n`); } catch {}
+        resolve(stdout);
+      },
     );
   });
-  const list = JSON.parse(out.trim() || '[]');
+  let list;
+  try {
+    list = JSON.parse(out.replace(/^﻿/, '').trim() || '[]');
+  } catch (e) {
+    throw fail(`Couldn't read the app list: ${e.message}\n${out}`);
+  }
   return (Array.isArray(list) ? list : [list])
     .map((a) => ({ name: a.name, appId: a.appId, ...iconInfo(a.icon) }))
     .sort((a, b) => a.name.localeCompare(b.name));

@@ -34,16 +34,20 @@ export function AddApps({ tiles, setTiles, onClose }: { tiles: Tile[]; setTiles:
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState('');
 
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    setError('');
+    setApps(null);
     bridge.listApps().then(
       (list) => {
         // The Start menu can list the same app twice.
         const seen = new Set<string>();
         setApps(list.filter((a) => !seen.has(a.appId) && seen.add(a.appId)));
       },
-      (e) => setError(String(e?.message ?? e)),
+      // Electron puts "Error invoking remote method ...: Error:" in front; that means nothing to people.
+      (e) => setError(String(e?.message ?? e).replace(/^Error invoking remote method [^:]*: (Error: )?/, '')),
     );
-  }, []);
+  }, [attempt]);
 
   useTvKeys((k) => {
     if (k === 'back') {
@@ -81,7 +85,11 @@ export function AddApps({ tiles, setTiles, onClose }: { tiles: Tile[]; setTiles:
       {tab === 'apps' ? (
         <div className="page-body list-scroll">
           {error ? (
-            <div className="message error">Couldn't list the apps on this PC: {error}</div>
+            <div className="message error">
+              <p>Couldn't list the apps on this PC. Websites still work.</p>
+              <p className="error-detail">{error}</p>
+              <button data-tv="" className="preset" onClick={() => setAttempt(attempt + 1)}>Try again</button>
+            </div>
           ) : !apps ? (
             <Spinner label="Looking for apps on this PC…" />
           ) : (
